@@ -17,7 +17,7 @@ on:
       - "tools/**"
       - ".github/workflows/update.yml"
   schedule:
-    - cron: "17 0,9 * * *" # 한국 시각 09:17, 18:17 (환율 갱신과 조사 알림)
+    - cron: "7,27,47 * * * *" # 20분마다: 환율 갱신, 조사 알림 점검. 바뀐 것이 없으면 아무것도 남기지 않는다
   workflow_dispatch:
     inputs:
       test_notify:
@@ -62,6 +62,7 @@ jobs:
         run: python3 tools/process.py ${{ github.event_name == 'schedule' && '--remind' || '' }}
 
       - name: 결과 저장
+        id: save
         if: ${{ !inputs.test_notify }}
         run: |
           git config user.name "peak-note-bot"
@@ -73,14 +74,16 @@ jobs:
             git commit -q -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
             git pull -q --rebase origin "$GITHUB_REF_NAME"
             git push -q origin "HEAD:$GITHUB_REF_NAME"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # 예약 실행은 바뀐 것이 있을 때만 화면을 다시 내보낸다
       - uses: actions/configure-pages@v6
-        if: ${{ !inputs.test_notify }}
+        if: ${{ !inputs.test_notify && (github.event_name != 'schedule' || steps.save.outputs.changed == 'true') }}
       - uses: actions/upload-pages-artifact@v5
-        if: ${{ !inputs.test_notify }}
+        if: ${{ !inputs.test_notify && (github.event_name != 'schedule' || steps.save.outputs.changed == 'true') }}
         with:
           path: docs
       - id: deploy
-        if: ${{ !inputs.test_notify }}
+        if: ${{ !inputs.test_notify && (github.event_name != 'schedule' || steps.save.outputs.changed == 'true') }}
         uses: actions/deploy-pages@v5

@@ -180,6 +180,11 @@ def test_run():
         other = next(p for p in view["products"] if p["a"] == "B000000002")
         ok(other["fresh"] is True, "최근 조사에서 48시간 안에 본 상품은 현재 목록")
 
+        stamp = lambda: [(root / f).read_bytes() for f in ("docs/data.json", "data/store.json", "data/fx.json")]  # noqa: E731
+        was = stamp()
+        P.run(root, env, now=T0 + timedelta(days=1, minutes=20), post=post, get=fake_get)
+        ok(stamp() == was, "새 조사도 환율 변화도 없으면 파일을 한 글자도 바꾸지 않음")
+
         posts.clear()
         P.run(root, env, now=T0 + timedelta(days=2), remind=True, post=post, get=fake_get)
         ok(posts == [], "3일이 안 지났으면 조사 알림 없음")

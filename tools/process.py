@@ -299,6 +299,9 @@ def update_fx(root: Path, today: date, get=http_get) -> dict:
     if not new["series"] and old.get("series"):  # 대체 경로는 오늘 값만 주므로 기존 흐름에 덧붙인다
         series = [x for x in old["series"] if x[0] != new["date"]] + [[new["date"], new["rate"]]]
         new["series"] = series[-FX_DAYS:]
+    same = all(old.get(k) == new.get(k) for k in ("date", "rate", "series"))
+    if same:
+        return old  # 고시 값이 그대로면 파일을 건드리지 않는다(20분마다 돌아도 기록이 늘지 않게)
     new["fetched"] = iso(now_utc())
     save_json(root / "data/fx.json", new, compact=True)
     return new
@@ -440,6 +443,7 @@ def run(root: Path, env=os.environ, now: datetime | None = None, remind: bool = 
     now = now or now_utc()
     store = load_json(root / "data/store.json", {"v": STORE_V, "products": {}, "captures": [], "events": [], "state": {}})
     store.setdefault("state", {})
+    before = json.dumps(store, sort_keys=True, ensure_ascii=False)
     watch = load_watch(root)
     fx = update_fx(root, now.date(), get) if with_fx else load_json(root / "data/fx.json", {})
     rate = fx.get("rate")
@@ -482,10 +486,16 @@ def run(root: Path, env=os.environ, now: datetime | None = None, remind: bool = 
         print("조사 알림을 보냈습니다." if not failed else f"조사 알림 일부 실패: {', '.join(failed)}")
 
     store["state"]["channels"] = channels(env)
-    save_json(root / "data/store.json", store, compact=True)
+    if json.dumps(store, sort_keys=True, ensure_ascii=False) != before or not (root / "data/store.json").exists():
+        save_json(root / "data/store.json", store, compact=True)
     view = build_view(store, watch, fx, now)
     view["channels"] = channels(env)
-    save_json(root / "docs/data.json", view, compact=True)
+    old_view = load_json(root / "docs/data.json", None)
+    strip = lambda v: {k: x for k, x in v.items() if k != "built"} if isinstance(v, dict) else None  # noqa: E731
+    if strip(old_view) != strip(json.loads(json.dumps(view))):
+        save_json(root / "docs/data.json", view, compact=True)  # 내용이 그대로면 생성 시각만 바꾸려고 다시 쓰지 않는다
+    else:
+        print("바뀐 내용이 없어 화면 데이터를 그대로 둡니다.")
     for f in inbox:
         f.unlink()
     print(f"상품 {len(view['products'])}개, 이번 가격 변동 {sum(e['type'] != 'new' for e in all_events)}건, 환율 100엔 = {rate * 100:.2f}원" if rate

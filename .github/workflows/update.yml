@@ -1,0 +1,86 @@
+name: 가격 수첩 갱신
+run-name: ${{ inputs.test_notify && '휴대폰 알림 테스트' || '가격 수첩 갱신' }}
+
+# 하는 일
+#  - 브라우저 수집 버튼이 inbox에 올린 조사 묶음을 가격 이력에 합친다(관심 제품이 최저가에 닿으면 휴대폰 알림).
+#  - 엔화 환율을 갱신한다.
+#  - 화면(docs)을 GitHub Pages로 다시 내보낸다.
+# 이 작업은 아마존에 접속하지 않는다.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "inbox/**"
+      - "data/watchlist.json"
+      - "docs/**"
+      - "tools/**"
+      - ".github/workflows/update.yml"
+  schedule:
+    - cron: "17 0,9 * * *" # 한국 시각 09:17, 18:17 (환율 갱신과 조사 알림)
+  workflow_dispatch:
+    inputs:
+      test_notify:
+        description: 휴대폰 알림 테스트만 보내기
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # 가격 이력을 저장소에 남긴다
+  pages: write
+  id-token: write
+
+concurrency:
+  group: peak-note
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_SERVER: ${{ vars.NTFY_SERVER }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 휴대폰 알림 테스트
+        if: inputs.test_notify
+        run: python3 tools/process.py --test-notify
+
+      - name: 처리기 시험
+        if: ${{ !inputs.test_notify }}
+        run: python3 tools/test_process.py | tail -1
+
+      - name: 조사 묶음 합치기, 환율 갱신
+        if: ${{ !inputs.test_notify }}
+        run: python3 tools/process.py ${{ github.event_name == 'schedule' && '--remind' || '' }}
+
+      - name: 결과 저장
+        if: ${{ !inputs.test_notify }}
+        run: |
+          git config user.name "peak-note-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data docs/data.json inbox
+          if git diff --cached --quiet; then
+            echo "바뀐 것이 없습니다."
+          else
+            git commit -q -m "data: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull -q --rebase origin "$GITHUB_REF_NAME"
+            git push -q origin "HEAD:$GITHUB_REF_NAME"
+          fi
+
+      - uses: actions/configure-pages@v6
+        if: ${{ !inputs.test_notify }}
+      - uses: actions/upload-pages-artifact@v5
+        if: ${{ !inputs.test_notify }}
+        with:
+          path: docs
+      - id: deploy
+        if: ${{ !inputs.test_notify }}
+        uses: actions/deploy-pages@v5

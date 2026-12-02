@@ -55,7 +55,9 @@ jobs:
 
       - name: 처리기 시험
         if: ${{ !inputs.test_notify }}
-        run: python3 tools/test_process.py | tail -1
+        run: |
+          python3 tools/test_process.py | tail -1
+          python3 tools/build_userscript.py --check
 
       - name: 조사 묶음 합치기, 환율 갱신
         if: ${{ !inputs.test_notify }}

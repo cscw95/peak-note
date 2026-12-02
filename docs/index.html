@@ -558,7 +558,7 @@ function renderStrip() {
     const days = (Date.now() - Date.parse(d.lastCapture)) / 86400e3, c = (d.captures || [])[d.captures.length - 1] || {};
     $('#capBig').innerHTML = esc(ago(d.lastCapture)) + '<small>' + dHM(d.lastCapture) + '</small>';
     $('#capSub').textContent = (c.n ? c.n + '개 확인, 가격 변동 ' + (c.moved || 0) + '건. ' : '') + (days >= (d.remindDays || 3) && !SAMPLE ? '조사한 지 ' + Math.floor(days) + '일 지났습니다. 가격 조사를 눌러 갱신해 주세요.' : '');
-  } else { $('#capBig').textContent = '아직 없음'; $('#capSub').textContent = '가격 조사를 눌러 첫 조사를 해 주세요.'; }
+  } else { $('#capBig').textContent = '아직 없음'; $('#capSub').textContent = '가격 조사를 눌러 시작해 주세요.'; }
   const fresh = d.products.filter(p => p.fresh && !p.na), free = fresh.filter(p => p.ship && p.ship.st === 'free'), lows = fresh.filter(p => p.vd === 'low' || p.vd === 'near');
   $('#cntBig').innerHTML = fresh.length + '개<small>한국 무료배송 ' + free.length + '개</small>';
   $('#cntSub').textContent = '관측 최저가이거나 근접한 제품 ' + lows.length + '개';
@@ -578,8 +578,8 @@ function renderStart() {
   const d = S.data, el = $('#start');
   el.hidden = d.products.length > 0;
   if (!el.hidden) el.innerHTML = '<div class="label">시작하기</div><h1>아직 조사한 가격이 없습니다</h1>' +
-    '<p class="sub" style="font-size:14px">아마존 재팬은 프로그램의 자동 조회를 막고 있어서, 이 수첩은 내 브라우저에서 연 아마존 화면을 버튼 한 번으로 읽어 기록합니다.</p>' +
-    '<ol class="steps"><li>오른쪽 위 <b>가격 조사</b>를 눌러 수집 버튼을 북마크 막대에 넣습니다.</li><li>아마존 재팬에서 배송지를 대한민국으로 두고 스노우피크를 검색합니다.</li><li>검색 결과에서 수집 버튼을 누르고 <b>보내기</b>를 누르면 1~2분 뒤 이 화면에 나타납니다.</li></ol>' +
+    '<p class="sub" style="font-size:14px">아마존 재팬은 프로그램의 자동 조회를 막고 있어서, 이 수첩은 내가 브라우저에서 아마존 화면을 볼 때 그 화면에 표시된 가격을 읽어 기록합니다.</p>' +
+    '<ol class="steps"><li>오른쪽 위 <b>설정</b>에서 GitHub 토큰을 만들고, <b>가격 조사</b>에서 자동 기록 스크립트를 설치합니다.</li><li>아마존 재팬에서 배송지를 대한민국으로 두고 스노우피크를 검색합니다.</li><li>화면을 보기만 하면 가격이 기록되고, 1~2분 뒤 이 화면에 나타납니다.</li></ol>' +
     '<div class="acts"><button class="btn" type="button" id="startGuide">가격 조사 시작</button><a class="btn ghost" href="?src=sample.json">예시 데이터로 화면 보기</a></div>';
   const b = $('#startGuide'); if (b) b.onclick = openGuide;
 }
@@ -647,15 +647,22 @@ function bookmarklet() {
 function openGuide() {
   const s = k => 'https://www.amazon.co.jp/s?k=' + encodeURIComponent(k);
   const links = [['스노우피크 전체', 'スノーピーク'], ['텐트', 'スノーピーク テント'], ['타프', 'スノーピーク タープ'], ['IGT와 테이블', 'スノーピーク IGT テーブル'], ['티타늄 식기', 'スノーピーク チタン'], ['화로와 버너', 'スノーピーク 焚火台 バーナー'], ['체어', 'スノーピーク チェア'], ['랜턴', 'スノーピーク ランタン']];
-  let h = '<div class="guide"><div class="panel" style="margin-top:0"><h4>1. 수집 버튼 설치 (처음 한 번)</h4>' +
+  let h = '<div class="guide"><div class="panel" style="margin-top:0"><h4>자동 기록 (권장)</h4>' +
+    '<p>한 번 설치해 두면, 내가 아마존 재팬에서 스노우피크 검색 결과나 상품 화면을 볼 때마다 버튼을 누르지 않아도 가격이 기록됩니다.</p>' +
+    '<ol><li>브라우저에 <a target="_blank" rel="noopener noreferrer" href="https://www.tampermonkey.net/">Tampermonkey</a> 확장을 설치합니다. Chrome은 확장 프로그램 관리에서 Tampermonkey의 "사용자 스크립트 허용"을 켜야 동작합니다.</li>' +
+    '<li><a class="btn sm" href="peaknote.user.js">자동 기록 스크립트 설치</a> 를 누르고, Tampermonkey 화면에서 설치를 누릅니다.</li>' +
+    '<li>아마존 재팬에서 스노우피크 화면을 열면 오른쪽 아래에 안내가 뜹니다. 눌러서 GitHub 토큰(설정에서 만든 것과 같은 토큰)을 붙여 넣습니다.</li>' +
+    '<li>그다음부터는 화면을 보기만 하면 됩니다. 처음 보는 제품과 값이 바뀐 제품만 올리고, 기록하면 오른쪽 아래에 잠깐 표시됩니다.</li></ol>' +
+    '<p class="note">이 스크립트는 화면을 스스로 열거나 새로 고치지 않습니다. 내가 연 화면에 표시된 제품명, 가격, 포인트, 배송 문구만 읽고, 아마존에 따로 요청을 보내지 않습니다. 끄거나 토큰을 바꾸려면 Tampermonkey 아이콘의 메뉴를 씁니다.</p></div>' +
+    '<div class="panel"><h4>확장 없이 쓰기: 수집 버튼</h4>' +
     '<p>아래 검은 버튼을 브라우저의 북마크 막대로 끌어다 놓습니다. 북마크 막대가 안 보이면 Chrome에서 ⌘ + Shift + B를 누릅니다.</p>' +
     '<p><a class="bm" id="bm" href="#">PEAK NOTE 수집</a></p>' +
     '<p class="note">이 버튼은 내가 연 아마존 화면에 이미 표시된 제품명, 가격, 포인트, 배송 문구만 읽습니다. 아마존에 따로 요청을 보내지 않고, 계정 정보와 배송지 주소는 읽어 보내지 않습니다.</p>' +
     '<details><summary class="note" style="cursor:pointer">버튼을 눌러도 반응이 없을 때 (내장형 버튼)</summary><p class="note">아마존 화면이 바깥 스크립트를 막는 경우에 씁니다. 아래 버튼을 대신 북마크 막대에 넣으세요. 수집 스크립트가 갱신되면 다시 설치해야 합니다.</p><p><a class="bm" id="bm2" href="#">PEAK NOTE 수집 (내장형)</a></p></details></div>';
-  h += '<div class="panel"><h4>2. 아마존 재팬 준비</h4><ol><li>아마존 재팬 화면 왼쪽 위의 배송지를 <b>대한민국</b>으로 둡니다. 그래야 한국 무료배송 여부가 화면에 표시됩니다.</li><li>통화는 <b>JPY(엔)</b>로 둡니다.</li><li>아래에서 조사할 검색을 엽니다. 왼쪽 필터에서 브랜드 스노우피크, 무료 배송을 고르면 결과가 줄어 빨리 끝납니다.</li></ol>' +
+  h += '<div class="panel"><h4>아마존 재팬 준비</h4><ol><li>아마존 재팬 화면 왼쪽 위의 배송지를 <b>대한민국</b>으로 둡니다. 그래야 한국 무료배송 여부가 화면에 표시됩니다.</li><li>통화는 <b>JPY(엔)</b>로 둡니다.</li><li>아래에서 조사할 검색을 엽니다. 왼쪽 필터에서 브랜드 스노우피크, 무료 배송을 고르면 결과가 줄어 빨리 끝납니다.</li></ol>' +
     '<div class="links">' + links.map(l => '<a class="btn ghost sm" target="_blank" rel="noopener noreferrer" href="' + s(l[1]) + '">' + l[0] + '</a>').join('') + '</div></div>';
-  h += '<div class="panel"><h4>3. 조사</h4><ol><li>검색 결과 화면에서 북마크 막대의 <b>PEAK NOTE 수집</b>을 누릅니다. 오른쪽 아래에 읽은 개수가 뜹니다.</li><li>더 담으려면 <b>다음 쪽</b>으로 넘긴 뒤 수집 버튼을 다시 누릅니다.</li><li><b>보내기</b>를 누르면 새 탭이 열리고 GitHub에 올라갑니다. 1~2분 뒤 이 화면에 반영됩니다.</li><li>상품 상세 화면에서 수집 버튼을 누르면 그 제품의 출시 시기(아마존 취급 개시일)와 모델 번호까지 기록됩니다.</li></ol>' +
-    '<p class="note">조사할 때마다 가격이 기록되어 추이가 쌓입니다. 마지막 조사 뒤 ' + ((S.data && S.data.remindDays) || 3) + '일이 지나면 휴대폰으로 조사 알림을 보냅니다(알림을 연결한 경우).</p></div></div>';
+  h += '<div class="panel"><h4>수집 버튼으로 조사하는 순서</h4><ol><li>검색 결과 화면에서 북마크 막대의 <b>PEAK NOTE 수집</b>을 누릅니다. 오른쪽 아래에 읽은 개수가 뜹니다.</li><li>더 담으려면 <b>다음 쪽</b>으로 넘긴 뒤 수집 버튼을 다시 누릅니다.</li><li><b>보내기</b>를 누르면 새 탭이 열리고 GitHub에 올라갑니다. 1~2분 뒤 이 화면에 반영됩니다.</li><li>상품 상세 화면에서는 출시 시기(아마존 취급 개시일)와 모델 번호까지 기록됩니다. 자동 기록도 같습니다.</li></ol>' +
+    '<p class="note">화면을 볼 때마다 가격이 기록되어 추이가 쌓입니다. 마지막 조사 뒤 ' + ((S.data && S.data.remindDays) || 3) + '일이 지나면 휴대폰으로 조사 알림을 보냅니다(알림을 연결한 경우).</p></div></div>';
   openDlg('가격 조사', h);
   $('#bm').href = bookmarklet();
   const stop = e => { e.preventDefault(); toast('누르지 말고 북마크 막대로 끌어다 놓으세요.'); };

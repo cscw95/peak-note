@@ -15,6 +15,7 @@
   var KEY = 'peaknote_batch';
   var VERSION = 1;
 
+  /* CORE-BEGIN: 화면 읽기. 자동 기록 스크립트(peaknote.user.js)가 이 구간을 그대로 가져다 쓴다 */
   var RE = {
     korea: /韓国|大韓民国|Korea|대한민국|한국|韩国/i,
     free: /(配送料無料|無料配送|送料無料|通常配送無料|無料でお届け|free\s+(?:delivery|shipping)|무료\s*배송|免费配送|免運)/i,
@@ -216,6 +217,18 @@
     return { items: [it], stat: stat };
   }
 
+  var isSnowPeak = function (it) { return /スノーピーク|snow\s*peak|스노우\s*피크/i.test((it.t || '') + ' ' + (it.br || '')); };
+
+  /* 지금 화면이 검색 결과인지 상품 상세인지 보고 읽는다 */
+  function readPage() {
+    var ctx = { dest: destination(), cur: 'JPY', filterFree: false };
+    var isDetail = !!q(document, '#productTitle, #dp');
+    if (!isDetail) ctx.filterFree = freeFilterOn();
+    var res = isDetail ? readDetail(ctx) : readSearch(ctx);
+    return { ctx: ctx, res: res, isDetail: isDetail };
+  }
+  /* CORE-END */
+
   /* ---------- 누적 보관 (아마존 화면의 localStorage, 보내고 나면 비운다) ---------- */
   function load() {
     try {
@@ -245,8 +258,6 @@
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  var isSnowPeak = function (it) { return /スノーピーク|snow\s*peak|스노우\s*피크/i.test((it.t || '') + ' ' + (it.br || '')); };
-
   /* ---------- 안내 패널 ---------- */
   function panel(html) {
     var old = document.getElementById('peaknote-panel');
@@ -275,10 +286,7 @@
       q(p0, '#peaknote-x').onclick = function () { p0.remove(); };
       return;
     }
-    var ctx = { dest: destination(), cur: 'JPY', filterFree: false };
-    var isDetail = !!q(document, '#productTitle, #dp');
-    if (!isDetail) ctx.filterFree = freeFilterOn();
-    var res = isDetail ? readDetail(ctx) : readSearch(ctx);
+    var page = readPage(), ctx = page.ctx, res = page.res, isDetail = page.isDetail;
     var batch = load();
     merge(batch, res.items);
     batch.pages.push({ kind: isDetail ? 'd' : 's', dest: ctx.dest, n: res.items.length, ff: ctx.filterFree ? 1 : 0 });
